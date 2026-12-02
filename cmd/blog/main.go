@@ -1,39 +1,27 @@
-// Command blog runs the personal notes and blog server.
+// Command blog builds the personal knowledge base into a static site, and
+// serves the result locally for preview.
 package main
 
 import (
-	"bufio"
-	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
-	"os/signal"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
-	"golang.org/x/term"
-
-	"github.com/xiaotuantuan5/blog/internal/core"
-	"github.com/xiaotuantuan5/blog/internal/db"
-	"github.com/xiaotuantuan5/blog/internal/server"
-	"github.com/xiaotuantuan5/blog/web"
+	"github.com/xiaotuantuan5/blog/internal/site"
 )
 
 const usage = `用法：blog <命令> [参数]
 
 命令：
-  serve            启动服务
-  init-admin       创建管理员账号（首次使用）
-  reset-password   重置管理员密码
+  build    读取 content/ 生成静态站点到 dist/，并写出内容体检报告
+  serve    在本地预览 dist/（不会生成站点，先运行 build）
 
-运行 blog <命令> -h 查看参数。参数也可以通过环境变量设置：
-  BLOG_ADDR  BLOG_DATA  BLOG_MAX_UPLOAD_MB  BLOG_TRUST_PROXY  BLOG_ADMIN_PASSWORD
+运行 blog <命令> -h 查看参数。
 `
 
 func main() {
@@ -44,12 +32,10 @@ func main() {
 	}
 	var err error
 	switch os.Args[1] {
+	case "build":
+		err = build(os.Args[2:])
 	case "serve":
 		err = serve(os.Args[2:])
-	case "init-admin":
-		err = adminCmd("init-admin", os.Args[2:])
-	case "reset-password":
-		err = adminCmd("reset-password", os.Args[2:])
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 		return
@@ -63,152 +49,72 @@ func main() {
 	}
 }
 
-func env(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return def
-}
+func build(args []string) error {
+	fs := flag.NewFlagSet("build", flag.ExitOnError)
+	contentDir := fs.String("content", "content", "笔记目录")
+	configPath := fs.String("config", "site.yaml", "站点配置文件（不存在时使用默认值）")
+	outDir := fs.String("out", "dist", "输出目录，每次构建会先清空")
+	reportPath := fs.String("report", "build/report.md", "内容体检报告（不会发布）")
+	vendorDir := fs.String("vendor", "frontend/node_modules", "KaTeX 和 Mermaid 所在目录，没有则公式和图表以源码显示")
+	_ = fs.Parse(args)
 
-func envBool(key string) bool {
-	b, _ := strconv.ParseBool(os.Getenv(key))
-	return b
-}
-
-func envInt(key string, def int) int {
-	if n, err := strconv.Atoi(os.Getenv(key)); err == nil {
-		return n
-	}
-	return def
-}
-
-func openDB(ctx context.Context, dataDir string) (*core.App, func(), error) {
-	if err := os.MkdirAll(dataDir, 0o750); err != nil {
-		return nil, nil, err
-	}
-	conn, err := db.Open(ctx, filepath.Join(dataDir, "blog.db"))
+	start := time.Now()
+	problems, err := site.Build(site.Options{
+		ContentDir: *contentDir,
+		ConfigPath: *configPath,
+		OutDir:     *outDir,
+		ReportPath: *reportPath,
+		VendorDir:  *vendorDir,
+	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("打开数据库：%w", err)
+		return err
 	}
-	return core.New(conn, dataDir, 0), func() { conn.Close() }, nil
+	fmt.Printf("已生成 %s（%s）\n", *outDir, time.Since(start).Round(time.Millisecond))
+	fmt.Printf("体检报告：%s，共 %d 条提示\n", *reportPath, len(problems))
+	return nil
 }
 
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	addr := fs.String("addr", env("BLOG_ADDR", ":8080"), "监听地址")
-	dataDir := fs.String("data", env("BLOG_DATA", "./data"), "数据目录（数据库和附件）")
-	maxUpload := fs.Int("max-upload-mb", envInt("BLOG_MAX_UPLOAD_MB", 20), "单个附件大小上限（MB）")
-	trustProxy := fs.Bool("trust-proxy", envBool("BLOG_TRUST_PROXY"), "信任反向代理的 X-Forwarded-* 头")
+	addr := fs.String("addr", "127.0.0.1:8080", "监听地址")
+	dir := fs.String("dir", "dist", "要预览的目录")
 	_ = fs.Parse(args)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	app, closeDB, err := openDB(ctx, *dataDir)
+	root, err := filepath.Abs(*dir)
 	if err != nil {
 		return err
 	}
-	defer closeDB()
-	app.MaxUpload = int64(*maxUpload) << 20
-
-	if ok, err := app.AdminExists(ctx); err != nil {
-		return err
-	} else if !ok {
-		slog.Warn("还没有管理员账号，请先运行：blog init-admin -data " + *dataDir)
+	if _, err := os.Stat(filepath.Join(root, "index.html")); err != nil {
+		return fmt.Errorf("%s 里没有 index.html，请先运行 blog build", *dir)
 	}
-
-	// Background: purge trashed notes past the retention window.
-	go app.RunTrashCleanup(ctx)
-
-	srv := &http.Server{
-		Addr:              *addr,
-		Handler:           server.New(app, server.Config{TrustProxy: *trustProxy}, web.Dist()),
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       5 * time.Minute,
-		WriteTimeout:      5 * time.Minute,
-		IdleTimeout:       2 * time.Minute,
-	}
-	errCh := make(chan error, 1)
-	go func() {
-		slog.Info("服务已启动", "addr", *addr, "data", *dataDir)
-		errCh <- srv.ListenAndServe()
-	}()
-	select {
-	case err := <-errCh:
-		if !errors.Is(err, http.ErrServerClosed) {
-			return err
-		}
-	case <-ctx.Done():
-		slog.Info("正在关闭…")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			return err
-		}
-	}
-	return nil
+	slog.Info("预览已启动", "url", "http://"+*addr, "dir", root)
+	return http.ListenAndServe(*addr, staticHandler(root))
 }
 
-func adminCmd(name string, args []string) error {
-	fs := flag.NewFlagSet(name, flag.ExitOnError)
-	user := fs.String("u", "admin", "用户名")
-	dataDir := fs.String("data", env("BLOG_DATA", "./data"), "数据目录")
-	_ = fs.Parse(args)
-
-	ctx := context.Background()
-	app, closeDB, err := openDB(ctx, *dataDir)
-	if err != nil {
-		return err
-	}
-	defer closeDB()
-
-	pw, err := readPassword()
-	if err != nil {
-		return err
-	}
-	if name == "init-admin" {
-		err = app.CreateAdmin(ctx, *user, pw)
-	} else {
-		err = app.ResetPassword(ctx, *user, pw)
-		if errors.Is(err, core.ErrNotFound) {
-			err = fmt.Errorf("用户 %q 不存在", *user)
+// staticHandler serves files from root. Directory URLs resolve to index.html,
+// and unknown paths get 404.html.
+func staticHandler(root string) http.Handler {
+	files := http.FileServer(http.Dir(root))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		clean := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(p, "/")))
+		if !strings.HasPrefix(clean, root) {
+			http.NotFound(w, r)
+			return
 		}
-	}
-	if err != nil {
-		return err
-	}
-	fmt.Println("完成。")
-	return nil
-}
-
-// readPassword reads from BLOG_ADMIN_PASSWORD, the terminal (twice, without
-// echo) or a line of stdin, in that order.
-func readPassword() (string, error) {
-	if pw := os.Getenv("BLOG_ADMIN_PASSWORD"); pw != "" {
-		return pw, nil
-	}
-	fd := int(os.Stdin.Fd())
-	if !term.IsTerminal(fd) {
-		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		if err != nil && line == "" {
-			return "", errors.New("没有读到密码")
+		if info, err := os.Stat(clean); err == nil && !info.IsDir() {
+			files.ServeHTTP(w, r)
+			return
 		}
-		return strings.TrimRight(line, "\r\n"), nil
-	}
-	fmt.Print("密码（至少 8 位）：")
-	a, err := term.ReadPassword(fd)
-	fmt.Println()
-	if err != nil {
-		return "", err
-	}
-	fmt.Print("再输入一次：")
-	b, err := term.ReadPassword(fd)
-	fmt.Println()
-	if err != nil {
-		return "", err
-	}
-	if string(a) != string(b) {
-		return "", errors.New("两次输入的密码不一致")
-	}
-	return string(a), nil
+		if info, err := os.Stat(filepath.Join(clean, "index.html")); err == nil && !info.IsDir() {
+			files.ServeHTTP(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		if b, err := os.ReadFile(filepath.Join(root, "404.html")); err == nil {
+			_, _ = w.Write(b)
+			return
+		}
+		http.NotFound(w, r)
+	})
 }

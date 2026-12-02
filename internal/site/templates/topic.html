@@ -1,0 +1,13 @@
+{{define "content"}}
+<section class="block">
+  <nav class="crumbs">{{range $i, $c := .Crumbs}}{{if $i}} / {{end}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}</nav>
+  <h1>{{.Topic.Path}}</h1>
+  {{with .Topics}}<h2>子主题</h2>
+    <ul class="topic-cards">{{range .}}<li><a href="{{.URL}}">{{.Name}}</a> <span class="count">{{.Count}}</span></li>{{end}}</ul>
+  {{end}}
+  {{with .Refs}}<h2>阅读顺序</h2>
+    <p class="lead">按笔记之间的「前置」关系排列，先读的在前。同一层级按日期从早到晚。</p>
+    <ol class="route">{{range .}}<li><a href="{{.URL}}">{{.Title}}</a>{{if .Summary}}<p class="ref-summary">{{.Summary}}</p>{{end}}</li>{{end}}</ol>
+  {{else}}<p>这个主题下还没有笔记。</p>{{end}}
+</section>
+{{end}}

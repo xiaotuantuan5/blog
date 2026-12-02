@@ -6,13 +6,11 @@ import (
 )
 
 func TestRenderHTMLFragment(t *testing.T) {
-	hashA := strings.Repeat("a", 64)
-	hashB := strings.Repeat("b", 64)
 	src := `<h2 id="sec-1">第一章</h2><p>段落 <b>加粗</b></p>
 <h2>第二章</h2><h3>子节</h3>
 <div class="card" style="color: red">卡片 <span>内容</span></div>
-<img src="/files/` + hashA + `" alt="图">
-<a href="/files/` + hashB + `#page=1">附件</a>`
+<img src="/assets/fig.png" alt="图">
+<a href="note:go-channel">前置</a>`
 	res, err := RenderHTML(src)
 	if err != nil {
 		t.Fatal(err)
@@ -30,10 +28,10 @@ func TestRenderHTMLFragment(t *testing.T) {
 	if !strings.Contains(res.Text, "第一章") || !strings.Contains(res.Text, "卡片 内容") {
 		t.Fatalf("text = %q", res.Text)
 	}
-	if len(res.Files) != 2 || res.Files[0] != hashA || res.Files[1] != hashB {
-		t.Fatalf("files = %v", res.Files)
+	if len(res.NoteRefs) != 1 || res.NoteRefs[0] != "go-channel" {
+		t.Fatalf("note refs = %v", res.NoteRefs)
 	}
-	for _, want := range []string{`id="第二章"`, `class="card"`, `style="color: red"`, `src="/files/` + hashA + `"`} {
+	for _, want := range []string{`id="第二章"`, `class="card"`, `style="color: red"`, `src="/assets/fig.png"`, `href="/n/go-channel/"`} {
 		if !strings.Contains(res.HTML, want) {
 			t.Errorf("html missing %q: %s", want, res.HTML)
 		}

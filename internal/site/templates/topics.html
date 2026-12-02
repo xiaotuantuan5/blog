@@ -1,0 +1,10 @@
+{{define "content"}}
+<section class="block">
+  <h1>主题</h1>
+  <p class="lead">主题来自笔记的 topic 字段，层级用 / 分隔。</p>
+  <ul class="topic-tree">
+    {{range .Topics}}<li style="margin-left: {{.Depth}}rem"><a href="{{.URL}}">{{.Name}}</a> <span class="count">{{.Count}}</span></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}

@@ -1,44 +1,36 @@
-BIN      ?= bin/blog
-GOOS     ?= $(shell go env GOOS)
-GOARCH   ?= $(shell go env GOARCH)
-LDFLAGS  := -s -w
+BIN ?= bin/blog
+CONTENT ?= content
+OUT ?= dist
 
-.PHONY: build web go test check chroma-css clean dev-api dev-web
+.PHONY: build site serve test check vendor chroma-css clean
 
-## build: 构建前端并打包为单个二进制（GOOS/GOARCH 可交叉编译）
-build: web go
+## build: 编译命令行工具 bin/blog
+build:
+	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o $(BIN) ./cmd/blog
 
-web: web/node_modules
-	cd web && npm run build
-	touch web/dist/.gitkeep
+## vendor: 安装 KaTeX 和 Mermaid（生成公式和流程图需要，只需运行一次）
+vendor:
+	cd frontend && npm ci
 
-web/node_modules: web/package.json web/package-lock.json
-	cd web && npm ci
-	touch web/node_modules
+## site: 根据 content/ 生成 dist/，并写出 build/report.md
+site: build
+	./$(BIN) build -content $(CONTENT) -out $(OUT)
 
-go:
-	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/blog
+## serve: 在 http://127.0.0.1:8080 预览 dist/
+serve:
+	./$(BIN) serve -dir $(OUT)
 
-## test: 运行后端测试
+## test: 运行 Go 单元测试
 test:
 	go test ./...
 
-## check: 后端测试 + vet + 前端类型检查
+## check: 测试 + vet
 check: test
 	go vet ./...
-	cd web && npm run typecheck
 
-## chroma-css: 重新生成代码高亮样式
+## chroma-css: 重新生成代码高亮样式（修改高亮主题后运行）
 chroma-css:
-	go run ./tools/chromacss web/src/styles/chroma.css
-
-## dev-api / dev-web: 开发时分别在两个终端运行，然后访问 http://localhost:5173
-dev-api:
-	go run ./cmd/blog serve -addr 127.0.0.1:8080 -data ./data
-
-dev-web: web/node_modules
-	cd web && npm run dev
+	go run ./tools/chromacss internal/site/static/chroma.css
 
 clean:
-	rm -rf bin
-	find web/dist -mindepth 1 ! -name .gitkeep -delete
+	rm -rf bin dist build

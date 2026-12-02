@@ -5,7 +5,7 @@ package markdown
 
 import (
 	"bytes"
-	"regexp"
+	"net/url"
 	"strconv"
 	"strings"
 	"unicode"
@@ -33,10 +33,26 @@ type Result struct {
 	// Text is the plain-text content, used for search and summaries.
 	Text string
 	TOC  []Heading
-	// Files lists hashes of attachments referenced as /files/<hash>.
-	Files []string
+	// NoteRefs lists the ids of notes linked as `note:<id>`, deduplicated.
+	NoteRefs []string
 	// Wikilinks lists the titles of `[[title]]` references, deduplicated.
 	Wikilinks []string
+}
+
+// notePrefix marks a link to another note by id: `[text](note:some-id)` or
+// `<a href="note:some-id">` in HTML notes. It is rewritten to the note's URL.
+const notePrefix = "note:"
+
+// noteHref maps a note: destination to the id and the note's site path.
+func noteHref(dest string) (id, href string, ok bool) {
+	if !strings.HasPrefix(dest, notePrefix) {
+		return "", "", false
+	}
+	id = strings.TrimSpace(dest[len(notePrefix):])
+	if id == "" {
+		return "", "", false
+	}
+	return id, "/n/" + url.PathEscape(id) + "/", true
 }
 
 var md = goldmark.New(
@@ -57,8 +73,6 @@ var md = goldmark.New(
 	),
 )
 
-var fileRefRe = regexp.MustCompile(`^/files/([0-9a-f]{64})(?:[?#].*)?$`)
-
 // Render converts Markdown source into sanitized HTML plus derived data.
 func Render(src string) (Result, error) {
 	source := []byte(src)
@@ -66,7 +80,7 @@ func Render(src string) (Result, error) {
 	doc := md.Parser().Parse(text.NewReader(source), parser.WithContext(ctx))
 
 	res := Result{}
-	seenFiles := map[string]bool{}
+	seenNote := map[string]bool{}
 	seenWiki := map[string]bool{}
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -89,10 +103,14 @@ func Render(src string) (Result, error) {
 					Text:  strings.TrimSpace(inlineText(node, source)),
 				})
 			}
-		case *ast.Image:
-			addFileRef(string(node.Destination), seenFiles, &res.Files)
 		case *ast.Link:
-			addFileRef(string(node.Destination), seenFiles, &res.Files)
+			if id, href, ok := noteHref(string(node.Destination)); ok {
+				node.Destination = []byte(href)
+				if !seenNote[id] {
+					seenNote[id] = true
+					res.NoteRefs = append(res.NoteRefs, id)
+				}
+			}
 		}
 		return ast.WalkContinue, nil
 	})
@@ -104,15 +122,6 @@ func Render(src string) (Result, error) {
 	}
 	res.HTML = policy.Sanitize(buf.String())
 	return res, nil
-}
-
-func addFileRef(dest string, seen map[string]bool, out *[]string) {
-	m := fileRefRe.FindStringSubmatch(dest)
-	if m == nil || seen[m[1]] {
-		return
-	}
-	seen[m[1]] = true
-	*out = append(*out, m[1])
 }
 
 // inlineText collects the visible text of a node's inline descendants.

@@ -32,13 +32,13 @@ func newPolicy() *bluemonday.Policy {
 func SanitizeHTML(s string) string { return policy.Sanitize(s) }
 
 var (
-	styleValueRe   = regexp.MustCompile(`(?i)^[^<>]*$`)
-	alignRe        = regexp.MustCompile(`(?i)^(left|right|center|justify)$`)
-	valignRe       = regexp.MustCompile(`(?i)^(top|middle|bottom|baseline)$`)
-	dimensionRe    = regexp.MustCompile(`(?i)^[0-9]+(%|px|em|rem|pt|vh|vw)?$`)
-	numberColorRe  = regexp.MustCompile(`(?i)^[0-9]+$|^#[0-9a-f]{3,8}$`)
-	dirRe          = regexp.MustCompile(`(?i)^(ltr|rtl|auto)$`)
-	langRe         = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[a-zA-Z0-9]+)*$`)
+	styleValueRe  = regexp.MustCompile(`(?i)^[^<>]*$`)
+	alignRe       = regexp.MustCompile(`(?i)^(left|right|center|justify)$`)
+	valignRe      = regexp.MustCompile(`(?i)^(top|middle|bottom|baseline)$`)
+	dimensionRe   = regexp.MustCompile(`(?i)^[0-9]+(%|px|em|rem|pt|vh|vw)?$`)
+	numberColorRe = regexp.MustCompile(`(?i)^[0-9]+$|^#[0-9a-f]{3,8}$`)
+	dirRe         = regexp.MustCompile(`(?i)^(ltr|rtl|auto)$`)
+	langRe        = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[a-zA-Z0-9]+)*$`)
 )
 
 var htmlPolicy = newHTMLPolicy()

@@ -19,7 +19,7 @@ func RenderHTML(src string) (Result, error) {
 	}
 
 	var res Result
-	seenFiles := map[string]bool{}
+	seenNote := map[string]bool{}
 	usedIDs := map[string]int{}
 	var text strings.Builder
 
@@ -39,10 +39,14 @@ func RenderHTML(src string) (Result, error) {
 			switch n.DataAtom {
 			case atom.Script, atom.Style, atom.Title, atom.Noscript, atom.Template:
 				return // invisible content: no text, no headings, no refs
-			case atom.Img:
-				addFileRef(attrVal(n, "src"), seenFiles, &res.Files)
 			case atom.A:
-				addFileRef(attrVal(n, "href"), seenFiles, &res.Files)
+				if id, href, ok := noteHref(attrVal(n, "href")); ok {
+					setAttr(n, "href", href)
+					if !seenNote[id] {
+						seenNote[id] = true
+						res.NoteRefs = append(res.NoteRefs, id)
+					}
+				}
 			case atom.H2, atom.H3, atom.H4:
 				heading := strings.TrimSpace(nodeText(n))
 				id := attrVal(n, "id")
@@ -110,6 +114,15 @@ func nodeText(n *html.Node) string {
 	}
 	walk(n)
 	return b.String()
+}
+
+func setAttr(n *html.Node, key, val string) {
+	for i := range n.Attr {
+		if n.Attr[i].Key == key {
+			n.Attr[i].Val = val
+			return
+		}
+	}
 }
 
 func attrVal(n *html.Node, key string) string {

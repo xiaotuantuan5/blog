@@ -1,0 +1,16 @@
+{{define "content"}}
+{{with .Concept}}
+<section class="block">
+  <nav class="crumbs">{{range $i, $c := .Crumbs}}{{if $i}} / {{end}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}</nav>
+  <h1>{{.Name}}</h1>
+  {{if .Aliases}}<p class="meta">别名：{{.Aliases}}</p>{{end}}
+  {{if .Definition}}<p class="lead">{{.Definition}}</p>{{end}}
+
+  {{with .Primary}}<h2>主讲这个概念的笔记</h2>{{template "refs" .}}{{end}}
+  {{with .Mentioned}}<h2>提及这个概念的笔记</h2>{{template "refs" .}}{{end}}
+  {{with .Related}}<h2>常一起出现的概念</h2>
+    <ul class="taglist">{{range .}}<li><a href="{{.URL}}">{{.Name}}</a> <span class="count">{{.Count}}</span></li>{{end}}</ul>
+  {{end}}
+</section>
+{{end}}
+{{end}}

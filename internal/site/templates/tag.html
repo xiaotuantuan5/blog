@@ -1,0 +1,7 @@
+{{define "content"}}
+<section class="block">
+  <nav class="crumbs"><a href="{{.Site.Base}}/tags/">标签</a></nav>
+  <h1>{{.Title}}</h1>
+  {{template "refs" .Refs}}
+</section>
+{{end}}

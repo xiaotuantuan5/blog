@@ -1,0 +1,42 @@
+{{define "base"}}<!doctype html>
+<html lang="{{.Site.Lang}}" data-base="{{.Site.Base}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}{{.Site.Title}}</title>
+<meta name="description" content="{{if .Desc}}{{.Desc}}{{else}}{{.Site.Description}}{{end}}">
+<script>(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark")}catch(e){}})();</script>
+<link rel="stylesheet" href="{{.Site.Base}}/static/style.css">
+<link rel="stylesheet" href="{{.Site.Base}}/static/chroma.css">
+{{if .HasMath}}<link rel="stylesheet" href="{{.Site.Base}}/vendor/katex/katex.min.css">{{end}}
+<link rel="alternate" type="application/rss+xml" title="{{.Site.Title}}" href="{{.Site.Base}}/rss.xml">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="{{.Site.Base}}/">{{.Site.Title}}</a>
+  <nav class="site-nav">
+    <button type="button" class="search-open" data-search-open>搜索 <kbd>Ctrl K</kbd></button>
+    <a href="{{.Site.Base}}/topics/">主题</a>
+    <a href="{{.Site.Base}}/c/">概念</a>
+    <a href="{{.Site.Base}}/tags/">标签</a>
+    <a href="{{.Site.Base}}/archive/">归档</a>
+    {{if .HasAbout}}<a href="{{.Site.Base}}/about/">关于</a>{{end}}
+    <button type="button" class="theme-toggle" data-theme-toggle aria-label="切换明暗主题">切换主题</button>
+  </nav>
+</header>
+<main class="main">{{template "content" .}}</main>
+<footer class="site-footer">
+  <p>{{.Site.Title}}{{if .Site.Description}} · {{.Site.Description}}{{end}}</p>
+</footer>
+
+<dialog class="search-dialog" data-search-dialog aria-label="搜索">
+  <form method="dialog" class="search-form"><input type="search" data-search-input placeholder="搜索笔记、概念、主题" autocomplete="off" autofocus></form>
+  <ul class="search-results" data-search-results></ul>
+  <p class="search-hint">↑ ↓ 选择，Enter 打开，Esc 关闭</p>
+</dialog>
+
+{{if .HasMath}}<script src="{{.Site.Base}}/vendor/katex/katex.min.js" defer></script>{{end}}
+{{if .HasMermaid}}<script src="{{.Site.Base}}/vendor/mermaid.min.js" defer></script>{{end}}
+<script src="{{.Site.Base}}/static/app.js" defer></script>
+</body>
+</html>{{end}}

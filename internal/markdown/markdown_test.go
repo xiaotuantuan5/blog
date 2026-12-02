@@ -90,13 +90,12 @@ func TestSanitize(t *testing.T) {
 	assertContains(t, res.HTML, "<details>", "<summary>展开</summary>")
 }
 
-func TestFileRefs(t *testing.T) {
-	h := strings.Repeat("a", 64)
-	h2 := strings.Repeat("b", 64)
-	res := render(t, "![图](/files/"+h+") [附件](/files/"+h2+") ![重复](/files/"+h+") ![外部](https://x.com/a.png)")
-	if len(res.Files) != 2 || res.Files[0] != h || res.Files[1] != h2 {
-		t.Errorf("files = %v", res.Files)
+func TestNoteRefs(t *testing.T) {
+	res := render(t, "见 [前置](note:go-channel) 和 [重复](note:go-channel)，外部 [链接](https://x.com/a)")
+	if len(res.NoteRefs) != 1 || res.NoteRefs[0] != "go-channel" {
+		t.Errorf("note refs = %v", res.NoteRefs)
 	}
+	assertContains(t, res.HTML, `href="/n/go-channel/"`)
 }
 
 func TestSummary(t *testing.T) {

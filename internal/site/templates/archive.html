@@ -1,0 +1,8 @@
+{{define "content"}}
+<section class="block">
+  <h1>归档</h1>
+  {{range .Years}}<h2>{{.Year}} <span class="count">{{len .Refs}}</span></h2>
+    {{template "refs" .Refs}}
+  {{end}}
+</section>
+{{end}}

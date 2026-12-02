@@ -1,0 +1,15 @@
+{{define "refs"}}<ul class="reflist">
+{{range .}}<li>
+  <a class="ref-title" href="{{.URL}}">{{.Title}}</a>
+  <span class="meta">{{if .Date}}{{.Date}}{{end}}{{if .Type}} · {{.Type}}{{end}}{{if .Topic}} · {{.Topic}}{{end}}</span>
+  {{if .Summary}}<p class="ref-summary">{{.Summary}}</p>{{end}}
+</li>
+{{end}}</ul>{{end}}
+
+{{define "refsidebar"}}<ul class="sidelist">
+{{range .}}<li><a href="{{.URL}}">{{.Title}}</a>{{if .Why}}<small>{{.Why}}</small>{{end}}</li>
+{{end}}</ul>{{end}}
+
+{{define "links"}}<ul class="taglist">
+{{range .}}<li><a href="{{.URL}}">{{.Name}}</a>{{if .Count}} <span class="count">{{.Count}}</span>{{end}}</li>
+{{end}}</ul>{{end}}

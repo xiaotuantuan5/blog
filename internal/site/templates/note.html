@@ -1,0 +1,63 @@
+{{define "content"}}
+{{with .Note}}
+<div class="note-layout">
+<article class="note">
+  <nav class="crumbs" aria-label="位置">{{range $i, $c := .Crumbs}}{{if $i}} / {{end}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}</nav>
+  <h1>{{.Title}}</h1>
+  <p class="meta">{{if .Date}}<time datetime="{{.Date}}">{{.Date}}</time>{{end}}{{if .Type}} · {{.Type}}{{end}}{{if .Topic}} · <a href="{{.TopicURL}}">{{.Topic}}</a>{{end}}</p>
+  {{with .Tags}}<p class="tags">{{range .}}<a class="tag" href="{{.URL}}">#{{.Name}}</a>{{end}}</p>{{end}}
+  {{with .Replacement}}<div class="banner">这篇已被替代，新版见 <a href="{{.URL}}">{{.Title}}</a></div>{{end}}
+  {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
+
+  {{range .Outgoing}}{{if eq .Label "建议先读"}}
+  <aside class="prereq"><strong>建议先读：</strong>
+    {{range $i, $r := .Refs}}{{if $i}}、{{end}}<a href="{{$r.URL}}">{{$r.Title}}</a>{{if $r.Why}}（{{$r.Why}}）{{end}}{{end}}
+  </aside>
+  {{end}}{{end}}
+
+  <div class="note-content">{{.Body}}</div>
+
+  {{with .Concepts}}<p class="concepts">主讲概念：{{range .}}<a href="{{.URL}}">{{.Name}}</a> {{end}}</p>{{end}}
+  <p class="source">源文件：{{.Source}}</p>
+
+  <nav class="pager">
+    {{with .Prev}}<a href="{{.URL}}">← {{.Title}}</a>{{end}}
+    {{with .Next}}<a class="next" href="{{.URL}}">{{.Title}} →</a>{{end}}
+  </nav>
+</article>
+
+<aside class="side">
+  {{with .TOC}}<details class="toc" open><summary>目录</summary>
+    <ul>{{range .}}<li class="lv{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>
+  </details>{{end}}
+
+  {{with .Graph}}<section class="rel graph">
+    <h2>关系图</h2>
+    <svg viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="与本篇直接相关的笔记">
+      {{range .Edges}}<line x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}" class="edge {{.Class}}"/>{{end}}
+      {{range .Nodes}}<a href="{{.URL}}"><circle cx="{{.X}}" cy="{{.Y}}" r="{{if .Center}}9{{else}}6{{end}}" class="{{if .Center}}node node-center{{else}}node{{end}}"/><text x="{{.LabelX}}" y="{{.LabelY}}" text-anchor="middle">{{.Label}}</text></a>{{end}}
+    </svg>
+    <p class="legend"><span class="k-prereq">前置</span> <span class="k-extend">延伸</span> <span class="k-contrast">对比</span> <span class="k-example">示例</span> <span class="k-tool">工具</span> <span class="k-replace">替代</span> <span class="k-ref">引用</span></p>
+  </section>{{end}}
+
+  {{range .Outgoing}}{{if ne .Label "建议先读"}}<section class="rel">
+    <h2>{{.Label}}</h2>{{template "refsidebar" .Refs}}
+  </section>{{end}}{{end}}
+
+  {{range .Incoming}}<section class="rel">
+    <h2>{{.Label}}</h2>{{template "refsidebar" .Refs}}
+  </section>{{end}}
+
+  {{with .Mentioned}}<section class="rel">
+    <h2>提及的概念</h2>
+    <ul class="taglist">{{range .}}<li><a href="{{.URL}}">{{.Name}}</a></li>{{end}}</ul>
+  </section>{{end}}
+
+  {{with .Similar}}<section class="rel">
+    <h2>可能相关</h2>
+    {{template "refsidebar" .}}
+  </section>{{end}}
+</aside>
+</div>
+{{end}}
+{{end}}
